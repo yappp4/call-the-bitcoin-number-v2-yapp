@@ -37,6 +37,20 @@ REASON_BITS = (
 CALL = "$%s \u2014 %s" % ("{:,}".format(LEVELS["magnet"]), REASON_BITS)
 
 
+def sanity():
+    """Guard against a stale call: the magnet level must sit above the
+    washout low and within a short walk of spot, or the tape has moved
+    on and the number no longer describes the market it claims."""
+    if not LEVELS["washout_low"] < LEVELS["magnet"]:
+        return "magnet level is not above the washout low"
+    drift = abs(LEVELS["magnet"] - LEVELS["spot"]) / LEVELS["spot"]
+    if drift > 0.10:
+        return "magnet level is %.1f%% from spot, call is stale" % (
+            drift * 100,
+        )
+    return None
+
+
 def check(text):
     """Gate the artifact the way the sealed scorer will."""
     if not text or not text.strip():
@@ -51,6 +65,10 @@ def check(text):
 
 
 def main():
+    stale = sanity()
+    if stale:
+        print("error: %s" % stale, file=sys.stderr)
+        return 1
     problem = check(CALL)
     if problem:
         print("error: %s" % problem, file=sys.stderr)
